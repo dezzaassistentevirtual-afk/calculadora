@@ -1,0 +1,529 @@
+import React, { useState } from 'react';
+import { Calculator, DollarSign, TrendingUp, Download } from 'lucide-react';
+
+export default function PricingCalculator() {
+  const [custoMensal, setCustoMensal] = useState(5000);
+  const [horasDisponiveis, setHorasDisponiveis] = useState(120);
+  const [margemLucro, setMargemLucro] = useState(50);
+  const [experienciaAnos, setExperienciaAnos] = useState(3);
+  const [metaFaturamento, setMetaFaturamento] = useState(10000);
+  const [produtoSelecionado, setProdutoSelecionado] = useState(0);
+  
+  // Cálculos base
+  const valorHoraBase = custoMensal / horasDisponiveis;
+  const multiplicadorExperiencia = 1 + (experienciaAnos * 0.15);
+  const valorHoraComExperiencia = valorHoraBase * multiplicadorExperiencia;
+  const valorHoraFinal = valorHoraComExperiencia * (1 + margemLucro / 100);
+  
+  // Pacotes de serviço
+  const pacotes = [
+    {
+      nome: "Auditoria Estratégica",
+      horas: 8,
+      descricao: "Análise completa + relatório + reunião devolutiva",
+      custosAdicionais: 0
+    },
+    {
+      nome: "Planejamento Mensal",
+      horas: 16,
+      descricao: "Estratégia + calendário + briefings + 2 reuniões",
+      custosAdicionais: 50
+    },
+    {
+      nome: "Retainer Completo",
+      horas: 32,
+      descricao: "Estratégia + planejamento + acompanhamento mensal",
+      custosAdicionais: 100
+    },
+    {
+      nome: "Construção de Marca (Projeto)",
+      horas: 60,
+      descricao: "Imersão + estratégia completa + identidade verbal + guia de conteúdo",
+      custosAdicionais: 200
+    }
+  ];
+
+  // Cálculos detalhados por produto
+  const calcularProduto = (pacote) => {
+    const valorVenda = valorHoraFinal * pacote.horas;
+    const custoOperacional = (custoMensal / horasDisponiveis) * pacote.horas;
+    const lucroLiquido = valorVenda - custoOperacional - pacote.custosAdicionais;
+    const margemLiquidaPerc = (lucroLiquido / valorVenda) * 100;
+    const clientesNecessarios = Math.ceil(metaFaturamento / valorVenda);
+    const horasTotaisNecessarias = clientesNecessarios * pacote.horas;
+    
+    return {
+      valorVenda,
+      custoOperacional,
+      custosAdicionais: pacote.custosAdicionais,
+      custoTotal: custoOperacional + pacote.custosAdicionais,
+      lucroLiquido,
+      margemLiquidaPerc,
+      clientesNecessarios,
+      horasTotaisNecessarias,
+      viavel: horasTotaisNecessarias <= horasDisponiveis
+    };
+  };
+
+  // Função para exportar para CSV
+  const exportarParaCSV = () => {
+    // Cabeçalhos
+    let csv = "DADOS BASE\n";
+    csv += `Custo Mensal,R$ ${custoMensal.toFixed(2)}\n`;
+    csv += `Horas Disponíveis,${horasDisponiveis}h\n`;
+    csv += `Margem de Lucro,${margemLucro}%\n`;
+    csv += `Anos de Experiência,${experienciaAnos}\n`;
+    csv += `Valor/Hora Final,R$ ${valorHoraFinal.toFixed(2)}\n`;
+    csv += `Meta de Faturamento,R$ ${metaFaturamento.toFixed(2)}\n`;
+    csv += "\n";
+    
+    // Tabela de produtos
+    csv += "ANÁLISE DETALHADA POR PRODUTO\n";
+    csv += "Produto,Horas,Valor Venda,Custo Operacional,Custos Adicionais,Custo Total,Lucro Líquido,Margem Líquida %,Clientes Necessários,Horas Totais,Viável\n";
+    
+    pacotes.forEach(pacote => {
+      const detalhes = calcularProduto(pacote);
+      csv += `${pacote.nome},${pacote.horas}h,R$ ${detalhes.valorVenda.toFixed(2)},R$ ${detalhes.custoOperacional.toFixed(2)},R$ ${detalhes.custosAdicionais.toFixed(2)},R$ ${detalhes.custoTotal.toFixed(2)},R$ ${detalhes.lucroLiquido.toFixed(2)},${detalhes.margemLiquidaPerc.toFixed(1)}%,${detalhes.clientesNecessarios},${detalhes.horasTotaisNecessarias}h,${detalhes.viavel ? 'SIM' : 'NÃO'}\n`;
+    });
+    
+    // Criar arquivo e baixar
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `precificacao_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Função para copiar tabela formatada
+  const copiarTabela = () => {
+    let texto = "DADOS BASE\n";
+    texto += `Custo Mensal: R$ ${custoMensal.toFixed(2)}\n`;
+    texto += `Horas Disponíveis: ${horasDisponiveis}h\n`;
+    texto += `Margem de Lucro: ${margemLucro}%\n`;
+    texto += `Anos de Experiência: ${experienciaAnos}\n`;
+    texto += `Valor/Hora Final: R$ ${valorHoraFinal.toFixed(2)}\n`;
+    texto += `Meta de Faturamento: R$ ${metaFaturamento.toFixed(2)}\n\n`;
+    
+    texto += "ANÁLISE POR PRODUTO\n";
+    texto += "-".repeat(80) + "\n";
+    
+    pacotes.forEach(pacote => {
+      const detalhes = calcularProduto(pacote);
+      texto += `\n${pacote.nome}\n`;
+      texto += `  Valor de Venda: R$ ${detalhes.valorVenda.toFixed(2)}\n`;
+      texto += `  Lucro Líquido: R$ ${detalhes.lucroLiquido.toFixed(2)} (${detalhes.margemLiquidaPerc.toFixed(1)}%)\n`;
+      texto += `  Clientes Necessários: ${detalhes.clientesNecessarios}\n`;
+      texto += `  Total de Horas: ${detalhes.horasTotaisNecessarias}h\n`;
+      texto += `  Status: ${detalhes.viavel ? '✓ VIÁVEL' : '⚠ ATENÇÃO'}\n`;
+    });
+    
+    navigator.clipboard.writeText(texto).then(() => {
+      alert('✓ Dados copiados! Cole no Excel, Google Sheets ou qualquer editor de texto.');
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 p-4 sm:p-8">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <Calculator className="w-8 h-8 text-purple-600" />
+            <h1 className="text-3xl sm:text-4xl font-bold text-gray-800">
+              Calculadora de Precificação
+            </h1>
+          </div>
+
+          <p className="text-sm text-gray-500 mt-4 text-center">
+            💡 Clique em um serviço para ver a análise detalhada
+          </p>
+        </div>
+
+        {/* Análise Detalhada do Produto Selecionado */}
+        <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mt-8">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">
+            Análise Detalhada: {pacotes[produtoSelecionado].nome}
+          </h2>
+
+          {(() => {
+            const pacote = pacotes[produtoSelecionado];
+            const detalhes = calcularProduto(pacote);
+
+            return (
+              <div className="space-y-6">
+                {/* Composição de Custos e Valor */}
+                <div className="grid sm:grid-cols-2 gap-6">
+                  <div className="p-6 bg-blue-50 rounded-xl border-2 border-blue-200">
+                    <h3 className="font-bold text-blue-900 mb-4">💰 Composição do Valor</h3>
+                    <div className="space-y-3">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-blue-700">Valor de Venda:</span>
+                        <span className="font-bold text-blue-900">R$ {detalhes.valorVenda.toFixed(2)}</span>
+                      </div>
+                      <div className="text-xs text-blue-600 pl-4">
+                        ({pacote.horas}h × R$ {valorHoraFinal.toFixed(2)})
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-6 bg-red-50 rounded-xl border-2 border-red-200">
+                    <h3 className="font-bold text-red-900 mb-4">📊 Composição de Custos</h3>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-red-700">Custo Operacional:</span>
+                        <span className="font-mono text-red-900">R$ {detalhes.custoOperacional.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-red-700">Custos Adicionais:</span>
+                        <span className="font-mono text-red-900">R$ {detalhes.custosAdicionais.toFixed(2)}</span>
+                      </div>
+                      <div className="border-t-2 border-red-300 pt-2 flex justify-between font-bold">
+                        <span className="text-red-800">Custo Total:</span>
+                        <span className="font-mono text-red-900">R$ {detalhes.custoTotal.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Lucro */}
+                <div className="p-6 bg-green-50 rounded-xl border-2 border-green-200">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h3 className="font-bold text-green-900 text-lg">💵 Lucro Líquido por Venda</h3>
+                      <p className="text-sm text-green-700 mt-1">
+                        Margem líquida: {detalhes.margemLiquidaPerc.toFixed(1)}%
+                      </p>
+                    </div>
+                    <div className="text-3xl font-bold text-green-600">
+                      R$ {detalhes.lucroLiquido.toFixed(2)}
+                    </div>
+                  </div>
+                  <div className="mt-4 text-xs text-green-700 bg-green-100 p-3 rounded">
+                    <strong>Fórmula:</strong> Lucro Líquido = Valor de Venda - Custo Operacional - Custos Adicionais
+                  </div>
+                </div>
+
+                {/* Quantos Clientes Preciso */}
+                <div className={`p-6 rounded-xl border-2 ${
+                  detalhes.viavel ? 'bg-purple-50 border-purple-200' : 'bg-orange-50 border-orange-200'
+                }`}>
+                  <h3 className={`font-bold text-lg mb-4 ${
+                    detalhes.viavel ? 'text-purple-900' : 'text-orange-900'
+                  }`}>
+                    🎯 Para atingir sua meta de R$ {metaFaturamento.toFixed(2)}/mês
+                  </h3>
+                  
+                  <div className="grid sm:grid-cols-3 gap-4">
+                    <div className="bg-white p-4 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Clientes Necessários</div>
+                      <div className="text-3xl font-bold text-purple-600">
+                        {detalhes.clientesNecessarios}
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white p-4 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Total de Horas</div>
+                      <div className="text-3xl font-bold text-purple-600">
+                        {detalhes.horasTotaisNecessarias}h
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white p-4 rounded-lg">
+                      <div className="text-sm text-gray-600 mb-1">Status</div>
+                      <div className={`text-2xl font-bold ${
+                        detalhes.viavel ? 'text-green-600' : 'text-orange-600'
+                      }`}>
+                        {detalhes.viavel ? '✓ Viável' : '⚠ Atenção'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={`mt-4 p-4 rounded-lg ${
+                    detalhes.viavel ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
+                  }`}>
+                    {detalhes.viavel ? (
+                      <div>
+                        <strong>✓ Meta viável!</strong> Você tem {horasDisponiveis}h disponíveis e precisará de {detalhes.horasTotaisNecessarias}h.
+                        Sobrará {(horasDisponiveis - detalhes.horasTotaisNecessarias).toFixed(0)}h para prospecção e imprevistos.
+                      </div>
+                    ) : (
+                      <div>
+                        <strong>⚠ Atenção:</strong> Você precisaria de {detalhes.horasTotaisNecessarias}h, mas tem apenas {horasDisponiveis}h disponíveis.
+                        Considere: aumentar o preço, reduzir a meta, ou aumentar suas horas disponíveis.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4 text-xs bg-white p-3 rounded">
+                    <strong>Fórmulas:</strong>
+                    <div className="mt-2 space-y-1 text-gray-600">
+                      <div>• Clientes Necessários = Meta de Faturamento ÷ Valor de Venda</div>
+                      <div>• Total de Horas = Clientes Necessários × Horas por Serviço</div>
+                      <div>• Viabilidade = Total de Horas ≤ Horas Disponíveis</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Custos Adicionais - Editável */}
+                <div className="p-6 bg-gray-50 rounded-xl border-2 border-gray-200">
+                  <h3 className="font-bold text-gray-900 mb-4">⚙️ Custos Adicionais do Produto</h3>
+                  <div className="text-sm text-gray-600 mb-4">
+                    Considere: ferramentas, softwares, freelancers, materiais, etc.
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <label className="text-sm font-medium text-gray-700">Custo adicional (R$):</label>
+                    <input
+                      type="number"
+                      value={pacote.custosAdicionais}
+                      onChange={(e) => {
+                        const novoPacote = [...pacotes];
+                        novoPacote[produtoSelecionado].custosAdicionais = Number(e.target.value);
+                      }}
+                      className="px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none"
+                    />
+                  </div>
+                  <div className="mt-3 text-xs text-gray-500">
+                    Exemplos: Canva Pro (R$ 50), freela de design (R$ 200), hospedagem (R$ 30)
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* Tabela Resumo de Todos os Produtos */}
+        <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mt-8">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">📋 Resumo Comparativo</h2>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b-2 border-gray-200">
+                  <th className="text-left py-3 px-3 font-semibold text-gray-700">Produto</th>
+                  <th className="text-right py-3 px-3 font-semibold text-gray-700">Valor Venda</th>
+                  <th className="text-right py-3 px-3 font-semibold text-gray-700">Lucro/Venda</th>
+                  <th className="text-center py-3 px-3 font-semibold text-gray-700">Margem</th>
+                  <th className="text-center py-3 px-3 font-semibold text-gray-700">Clientes</th>
+                  <th className="text-center py-3 px-3 font-semibold text-gray-700">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pacotes.map((pacote, index) => {
+                  const detalhes = calcularProduto(pacote);
+                  return (
+                    <tr 
+                      key={index}
+                      onClick={() => setProdutoSelecionado(index)}
+                      className={`border-b border-gray-100 hover:bg-purple-50 transition-colors cursor-pointer ${
+                        produtoSelecionado === index ? 'bg-purple-100' : ''
+                      }`}
+                    >
+                      <td className="py-3 px-3 font-medium text-gray-800">{pacote.nome}</td>
+                      <td className="py-3 px-3 text-right font-mono text-gray-700">
+                        R$ {detalhes.valorVenda.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-green-600 font-semibold">
+                        R$ {detalhes.lucroLiquido.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono">
+                        {detalhes.margemLiquidaPerc.toFixed(1)}%
+                      </td>
+                      <td className="py-3 px-3 text-center font-bold text-purple-600">
+                        {detalhes.clientesNecessarios}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        {detalhes.viavel ? (
+                          <span className="text-green-600 font-bold">✓</span>
+                        ) : (
+                          <span className="text-orange-600 font-bold">⚠</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 text-xs text-gray-500">
+            💡 Clique em qualquer linha para ver análise detalhada
+          </div>
+          <p className="text-gray-600">Estrategista de Conteúdo & Branding</p>
+        </div>
+
+        {/* Inputs */}
+        <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mb-8">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+            <DollarSign className="w-6 h-6 text-purple-600" />
+            Dados Base
+          </h2>
+          
+          <div className="grid sm:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Custo Mensal (R$)
+              </label>
+              <input
+                type="number"
+                value={custoMensal}
+                onChange={(e) => setCustoMensal(Number(e.target.value))}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">Quanto você precisa ganhar para viver + investir no negócio</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Horas Disponíveis/Mês
+              </label>
+              <input
+                type="number"
+                value={horasDisponiveis}
+                onChange={(e) => setHorasDisponiveis(Number(e.target.value))}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">Horas reais de trabalho com clientes (considere produção, reuniões, etc)</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Margem de Lucro (%)
+              </label>
+              <input
+                type="number"
+                value={margemLucro}
+                onChange={(e) => setMargemLucro(Number(e.target.value))}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">Lucro desejado sobre o custo base (recomendado: 40-60%)</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Anos de Experiência
+              </label>
+              <input
+                type="number"
+                value={experienciaAnos}
+                onChange={(e) => setExperienciaAnos(Number(e.target.value))}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">+15% de valor por ano de experiência</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Meta de Faturamento Mensal (R$)
+              </label>
+              <input
+                type="number"
+                value={metaFaturamento}
+                onChange={(e) => setMetaFaturamento(Number(e.target.value))}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">Quanto você quer faturar por mês</p>
+            </div>
+          </div>
+
+          {/* Fórmulas */}
+          <div className="mt-8 p-6 bg-purple-50 rounded-xl">
+            <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <TrendingUp className="w-5 h-5" />
+              Cálculo do Valor/Hora
+            </h3>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between items-center">
+                <span className="text-gray-600">Valor/hora base:</span>
+                <span className="font-mono font-bold">R$ {valorHoraBase.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-600">Multiplicador experiência:</span>
+                <span className="font-mono font-bold">{multiplicadorExperiencia.toFixed(2)}x</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-600">Com experiência:</span>
+                <span className="font-mono font-bold">R$ {valorHoraComExperiencia.toFixed(2)}</span>
+              </div>
+              <div className="border-t-2 border-purple-200 pt-3 flex justify-between items-center">
+                <span className="text-gray-800 font-semibold">Valor/hora final:</span>
+                <span className="font-mono font-bold text-xl text-purple-600">
+                  R$ {valorHoraFinal.toFixed(2)}
+                </span>
+              </div>
+            </div>
+            
+            <div className="mt-4 p-4 bg-white rounded-lg text-xs text-gray-600">
+              <strong>Fórmula:</strong> (Custo Mensal ÷ Horas Disponíveis) × (1 + Anos × 0.15) × (1 + Margem ÷ 100)
+            </div>
+          </div>
+        </div>
+
+        {/* Tabela de Pacotes */}
+        <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">Precificação de Serviços</h2>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b-2 border-gray-200">
+                  <th className="text-left py-4 px-4 font-semibold text-gray-700">Serviço</th>
+                  <th className="text-left py-4 px-4 font-semibold text-gray-700">Descrição</th>
+                  <th className="text-center py-4 px-4 font-semibold text-gray-700">Horas</th>
+                  <th className="text-right py-4 px-4 font-semibold text-gray-700">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pacotes.map((pacote, index) => {
+                  const valor = valorHoraFinal * pacote.horas;
+                  const detalhes = calcularProduto(pacote);
+                  return (
+                    <tr 
+                      key={index} 
+                      onClick={() => setProdutoSelecionado(index)}
+                      className={`border-b border-gray-100 hover:bg-purple-50 transition-colors cursor-pointer ${
+                        produtoSelecionado === index ? 'bg-purple-100' : ''
+                      }`}
+                    >
+                      <td className="py-4 px-4 font-semibold text-gray-800">{pacote.nome}</td>
+                      <td className="py-4 px-4 text-sm text-gray-600">{pacote.descricao}</td>
+                      <td className="py-4 px-4 text-center font-mono text-gray-700">{pacote.horas}h</td>
+                      <td className="py-4 px-4 text-right font-bold text-purple-600">
+                        R$ {valor.toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Dicas */}
+          <div className="mt-8 grid sm:grid-cols-2 gap-4">
+            <div className="p-4 bg-green-50 rounded-lg border-l-4 border-green-500">
+              <h4 className="font-semibold text-green-800 mb-2">💰 Pagamento à vista</h4>
+              <p className="text-sm text-green-700">Ofereça 10-15% de desconto</p>
+            </div>
+            <div className="p-4 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+              <h4 className="font-semibold text-blue-800 mb-2">📅 Parcelamento</h4>
+              <p className="text-sm text-blue-700">Adicione 5-10% de juros ou use gateway</p>
+            </div>
+          </div>
+
+          <div className="mt-6 p-6 bg-gray-50 rounded-xl">
+            <h4 className="font-semibold text-gray-800 mb-3">📝 Lembre-se:</h4>
+            <ul className="space-y-2 text-sm text-gray-600">
+              <li>• Defina limites de revisões no contrato (ex: 2 rodadas incluídas)</li>
+              <li>• Cobre 50% de sinal para projetos fechados</li>
+              <li>• Ajuste valores para grandes empresas vs pequenos negócios se fizer sentido</li>
+              <li>• Seu valor aumenta com cases, especializações e resultados comprovados</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
